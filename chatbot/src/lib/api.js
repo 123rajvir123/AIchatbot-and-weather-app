@@ -1,0 +1,45 @@
+// Central API helper.
+// In development, Vite proxies "/api" to http://localhost:3001 (see vite.config.js).
+// For a deployed frontend, set VITE_API_URL (e.g. https://your-backend.onrender.com).
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
+export function apiUrl(path) {
+  return `${API_BASE}${path}`;
+}
+
+export async function apiFetch(path, { method = 'GET', body, signal } = {}) {
+  const options = { method, signal, headers: {} };
+
+  if (body !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+
+  let response;
+  try {
+    response = await fetch(apiUrl(path), options);
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw new Error(
+      'Cannot reach the server. Make sure the backend is running on http://localhost:3001.'
+    );
+  }
+
+  const raw = await response.text();
+  let data = null;
+  if (raw) {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const message =
+      (data && (data.error || data.message)) || `Request failed with status ${response.status}.`;
+    throw new Error(message);
+  }
+
+  return data;
+}
